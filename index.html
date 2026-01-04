@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Mission: Earth-Bound | Answer Like a Human</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;700&family=Quicksand:wght@500;700&display=swap');
+
+        body {
+            font-family: 'Quicksand', sans-serif;
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: radial-gradient(circle at center, #1a1a2e 0%, #000000 100%);
+            overflow: hidden;
+            color: white;
+        }
+
+        #game-card {
+            width: 90%;
+            max-width: 850px;
+            background: rgba(255, 255, 255, 0.98);
+            border-radius: 40px;
+            padding: 30px;
+            box-shadow: 0 0 40px rgba(108, 92, 231, 0.6);
+            color: #2d3436;
+            text-align: center;
+            position: relative;
+            border: 8px solid #6c5ce7;
+        }
+
+        #meter-container { margin-bottom: 15px; }
+        #meter-box {
+            width: 100%;
+            height: 35px;
+            background: #dfe6e9;
+            border-radius: 20px;
+            border: 3px solid #2d3436;
+            overflow: hidden;
+            position: relative;
+        }
+        #meter-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #55efc4, #fdcb6e, #ff7675);
+            transition: width 0.5s ease-out;
+        }
+        #meter-label {
+            position: absolute; width: 100%; top: 5px; left: 0;
+            font-weight: bold; font-size: 0.9rem; color: #2d3436;
+        }
+
+        #main-alien-face { font-size: 140px; margin: 10px; display: inline-block; }
+        #location-icon { font-size: 45px; margin-left: 15px; vertical-align: middle; }
+
+        .btn {
+            background: #6c5ce7; color: white; border: none;
+            padding: 15px 30px; font-size: 1.2rem; border-radius: 20px;
+            cursor: pointer; margin-top: 15px; box-shadow: 0 5px 0 #4834d4;
+            font-family: 'Fredoka', sans-serif;
+        }
+        .btn:active { transform: translateY(3px); box-shadow: none; }
+
+        .choice-btn {
+            display: block; width: 100%; margin: 8px 0;
+            background: #f0f0f0; color: #2d3436; text-align: left;
+            padding: 15px; border: 2px solid #dfe6e9; border-radius: 15px;
+            font-family: inherit; font-size: 1.1rem; cursor: pointer;
+            transition: 0.2s;
+        }
+        .choice-btn:hover { background: #e0e0ff; border-color: #6c5ce7; }
+
+        #explanation-box {
+            background: #fff3cd; color: #856404;
+            padding: 15px; border-radius: 15px; margin-top: 15px;
+            font-size: 1.1rem; border: 2px dashed #ffeeba;
+            display: none;
+            font-weight: bold;
+        }
+
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div id="game-card">
+    <div id="start-screen">
+        <div id="alien-display" style="font-size: 150px;">👽</div>
+        <h1 style="color: #6c5ce7; font-family: 'Fredoka';">Mission: Earth-Bound</h1>
+        <p style="font-size: 1.3rem;">I am Zog! My spaceship is broken. <br> I need to explore the city and <b>give answers like humans do!</b> <br> Help me talk to humans correctly so I can stay invisible!</p>
+        <button class="btn" onclick="startGame()">START MISSION 🚀</button>
+    </div>
+
+    <div id="play-screen" class="hidden">
+        <div id="meter-container">
+            <div id="meter-box">
+                <div id="meter-bar"></div>
+                <div id="meter-label">SUSPICION: 0%</div>
+            </div>
+        </div>
+        
+        <div>
+            <span id="main-alien-face">👽</span>
+            <span id="location-icon">🏢</span>
+        </div>
+
+        <h2 id="q-text" style="margin: 10px 0;">Question?</h2>
+        <div id="choices-grid"></div>
+        <div id="explanation-box"></div>
+        <button id="next-btn" class="btn hidden" onclick="showNextQuestionWrapper()">NEXT ➡️</button>
+    </div>
+
+    <div id="end-screen" class="hidden">
+        <h1 id="end-title" style="font-family: 'Fredoka';">WINNER!</h1>
+        <div id="end-alien" style="font-size: 140px;">🛸</div>
+        <p id="end-body" style="font-size: 1.4rem;"></p>
+        <button class="btn" onclick="location.reload()">PLAY AGAIN</button>
+    </div>
+</div>
+
+<script>
+    let currentIdx = 0;
+    let suspicion = 0;
+    const synth = window.speechSynthesis;
+
+    const questions = [
+        { 
+            q: "You are at the Cafe. The waiter asks: 'How can I help you?'", icon: "☕",
+            choices: [
+                { t: "I'd like a hot chocolate, please.", s: 0, exp: "👏 Correct! 'I'd like' is the best way to order food." },
+                { t: "Give me the brown sweet water.", s: 40, exp: "😟 Sorry! That sounds very strange. Humans call it 'hot chocolate'." },
+                { t: "I am wanting a chocolate.", s: 20, exp: "😟 Sorry! Use 'I would like' instead of 'I am wanting'." },
+                { t: "Hot chocolate is mine.", s: 25, exp: "😟 Sorry! This is too rude for a human student." }
+            ]
+        },
+        { 
+            q: "You are at the Shopping Mall. You want to buy a shirt. What do you ask?", icon: "👕",
+            choices: [
+                { t: "Excuse me, where are the fitting rooms?", s: 0, exp: "👏 Correct! Humans use fitting rooms to try on clothes." },
+                { t: "Where is the secret box for clothes?", s: 45, exp: "😟 Sorry! Secret box? That sounds like an alien talking!" },
+                { t: "I want try this.", s: 20, exp: "😟 Sorry! Grammar error. You must say 'I want to try this'." },
+                { t: "Where can I put this on my skin?", s: 30, exp: "😟 Sorry! Humans just say 'try it on'." }
+            ]
+        },
+        { 
+            q: "You are at the Park. Someone says: 'It's a beautiful day, isn't it?'", icon: "🌳",
+            choices: [
+                { t: "Yes, it really is! I love the sun.", s: 0, exp: "👏 Correct! This is how humans agree with each other." },
+                { t: "The star is big fire.", s: 35, exp: "😟 Sorry! That is too scientific. Just say it's sunny." },
+                { t: "Yes, it does.", s: 20, exp: "😟 Sorry! The question used 'is', so you must use 'is' too." },
+                { t: "I love the oxygen here.", s: 40, exp: "😟 Sorry! Aliens talk about oxygen. Humans talk about fresh air." }
+            ]
+        },
+        { 
+            q: "You are at the Burger Shop. The lady asks: 'Would you like fries with that?'", icon: "🍟",
+            choices: [
+                { t: "Yes, please! That would be great.", s: 0, exp: "👏 Correct! Simple and very polite." },
+                { t: "I require fried potatoes.", s: 30, exp: "😟 Sorry! Too formal. Just say 'fries'!" },
+                { t: "No, I am not.", s: 25, exp: "😟 Sorry! Logic error. You are saying you are not a fry!" },
+                { t: "Fries is good.", s: 15, exp: "😟 Sorry! Grammar error. Fries are plural. Say 'Fries are'." }
+            ]
+        },
+        { 
+            q: "You are at School. A student asks: 'Can I borrow a pencil?'", icon: "✏️",
+            choices: [
+                { t: "Sure, here you go!", s: 0, exp: "👏 Correct! This is a very friendly human response." },
+                { t: "Take my writing stick.", s: 35, exp: "😟 Sorry! Humans call it a pencil, not a stick." },
+                { t: "Can I lend a pencil?", s: 25, exp: "😟 Sorry! Use 'borrow' when taking, 'lend' when giving." },
+                { t: "No, the graphite is low.", s: 20, exp: "😟 Sorry! That is too technical. Just say no." }
+            ]
+        },
+        { 
+            q: "You are at the Library. The librarian says: 'Please be quiet!'", icon: "📚",
+            choices: [
+                { t: "I'm sorry, I'll be quiet.", s: 0, exp: "👏 Correct! You understood the social rule." },
+                { t: "My volume is at zero.", s: 40, exp: "😟 Sorry! You don't have a volume knob, Zog!" },
+                { t: "I am quiet now.", s: 15, exp: "😟 Sorry! Use 'I will be' for a promise." },
+                { t: "The books are sleeping.", s: 25, exp: "😟 Sorry! Books are objects, they don't sleep." }
+            ]
+        },
+        { 
+            q: "You are at the Zoo. A kid says: 'Look at the elephant!'", icon: "🐘",
+            choices: [
+                { t: "Wow! It is huge!", s: 0, exp: "👏 Correct! A normal human reaction." },
+                { t: "A big grey alien!", s: 45, exp: "😟 Sorry! That is an animal, not an alien." },
+                { t: "It is big animal.", s: 20, exp: "😟 Sorry! Grammar error. Use 'a' -> 'It is a big animal'." },
+                { t: "I want to ride it.", s: 30, exp: "😟 Sorry! That is not safe at a zoo!" }
+            ]
+        },
+        { 
+            q: "You are at the Doctor. He asks: 'How do you feel today?'", icon: "🏥",
+            choices: [
+                { t: "I have a bit of a stomach ache.", s: 0, exp: "👏 Correct! Humans use 'ache' for pain." },
+                { t: "My battery is low.", s: 50, exp: "😟 Sorry! You are a biological human now, not a robot." },
+                { t: "I feel bad today.", s: 10, exp: "😟 Sorry! Try to be more specific with the doctor." },
+                { t: "My internal parts hurt.", s: 30, exp: "😟 Sorry! Just say 'I feel sick'." }
+            ]
+        },
+        { 
+            q: "You are at a Birthday Party. A friend says: 'Happy Birthday!'", icon: "🎂",
+            choices: [
+                { t: "Thank you so much!", s: 0, exp: "👏 Correct! The most logical response." },
+                { t: "I have survived another year.", s: 40, exp: "😟 Sorry! Too scary! Just say thank you." },
+                { t: "You also!", s: 20, exp: "😟 Sorry! Only say this if it's their birthday too." },
+                { t: "Where is the fuel cake?", s: 30, exp: "😟 Sorry! Humans call it 'birthday cake'." }
+            ]
+        },
+        { 
+            q: "You are at the Beach. Someone says: 'The water is cold!'", icon: "🌊",
+            choices: [
+                { t: "Yes, but it's very refreshing!", s: 0, exp: "👏 Correct! You are talking like a human." },
+                { t: "Liquid H2O is freezing.", s: 45, exp: "😟 Sorry! Don't use science names for water." },
+                { t: "I am not like cold.", s: 20, exp: "😟 Sorry! Grammar error. Say 'I don't like'." },
+                { t: "It is cold water.", s: 15, exp: "😟 Sorry! This is a boring answer." }
+            ]
+        },
+        { 
+            q: "You are at the Supermarket. The cashier says: 'That's five dollars.'", icon: "🛒",
+            choices: [
+                { t: "Here you go. Thank you.", s: 0, exp: "👏 Correct! Easy and natural." },
+                { t: "I have no paper currency.", s: 35, exp: "😟 Sorry! Humans say 'cash' or 'money'." },
+                { t: "Take my moon rocks.", s: 50, exp: "😟 Sorry! They only take dollars here." },
+                { t: "I give five money.", s: 20, exp: "😟 Sorry! Use the word 'dollars'." }
+            ]
+        },
+        { 
+            q: "You are at the Bus Stop. A man asks: 'Is this bus going to the center?'", icon: "🚌",
+            choices: [
+                { t: "Yes, it is. I'm going there too.", s: 0, exp: "👏 Correct! Very helpful and human." },
+                { t: "The transport pod goes there.", s: 40, exp: "😟 Sorry! It's a bus, not a pod!" },
+                { t: "I think so yes.", s: 10, exp: "😟 Sorry! 'I think so' is better." },
+                { t: "The center is far.", s: 25, exp: "😟 Sorry! You didn't answer his question." }
+            ]
+        },
+        { 
+            q: "You are at the Cinema. A friend says: 'Do you want popcorn?'", icon: "🍿",
+            choices: [
+                { t: "No thanks, I'm full.", s: 0, exp: "👏 Correct! 'I'm full' means you ate enough." },
+                { t: "My storage is at 100%.", s: 35, exp: "😟 Sorry! You are a student, not a computer!" },
+                { t: "I am not hunger.", s: 20, exp: "😟 Sorry! Say 'I'm not hungry'." },
+                { t: "I don't eat white clouds.", s: 30, exp: "😟 Sorry! Popcorn looks like clouds, but it's food!" }
+            ]
+        },
+        { 
+            q: "You are at the Toy Store. You see a cool robot toy.", icon: "🤖",
+            choices: [
+                { t: "Wow! This looks like a cool toy.", s: 0, exp: "👏 Correct! A normal human reaction." },
+                { t: "This is my brother!", s: 50, exp: "😟 Sorry! If you say that, they will know you are an alien!" },
+                { t: "I want this machine.", s: 15, exp: "😟 Sorry! It's a 'toy', not a 'machine'." },
+                { t: "Is this real life?", s: 25, exp: "😟 Sorry! It's just a plastic toy." }
+            ]
+        },
+        { 
+            q: "You are at the Restaurant. You finished your meal. What do you say?", icon: "🍽️",
+            choices: [
+                { t: "Could I have the bill, please?", s: 0, exp: "👏 Correct! 'The bill' is what you pay at a restaurant." },
+                { t: "I want to pay the human tax.", s: 40, exp: "😟 Sorry! It's not a tax, it's a bill!" },
+                { t: "Check please!", s: 0, exp: "👏 Correct! This is also a very human way to ask." },
+                { t: "I give money for the energy.", s: 30, exp: "😟 Sorry! Just ask for the bill." }
+            ]
+        },
+        { 
+            q: "You are at the Gym. A trainer says: 'Are you tired?'", icon: "🏋️",
+            choices: [
+                { t: "A little bit, but I'm fine.", s: 0, exp: "👏 Correct! Humans get tired when they exercise." },
+                { t: "My cooling system is failing.", s: 45, exp: "😟 Sorry! You sweat, you don't have a cooling system!" },
+                { t: "I am never tired.", s: 20, exp: "😟 Sorry! Everyone gets tired, Zog." },
+                { t: "I have much energy.", s: 15, exp: "😟 Sorry! Say 'I have a lot of energy'." }
+            ]
+        },
+        { 
+            q: "You are at the Bakery. It smells like bread.", icon: "🥐",
+            choices: [
+                { t: "It smells delicious in here!", s: 0, exp: "👏 Correct! Humans love the smell of bread." },
+                { t: "I detect bread molecules.", s: 40, exp: "😟 Sorry! Only aliens and robots 'detect' molecules." },
+                { t: "The bread is smelling.", s: 20, exp: "😟 Sorry! Say 'The bread smells good'." },
+                { t: "I want the circles.", s: 30, exp: "😟 Sorry! Those are called donuts or bagels." }
+            ]
+        },
+        { 
+            q: "You are at the Pet Shop. You see a cat.", icon: "🐱",
+            choices: [
+                { t: "What a cute cat! Can I pet it?", s: 0, exp: "👏 Correct! Humans love petting cats." },
+                { t: "This small tiger is noisy.", s: 35, exp: "😟 Sorry! It's a cat, not a tiger!" },
+                { t: "I like the fur animal.", s: 20, exp: "😟 Sorry! Just call it a cat." },
+                { t: "Does it bite humans?", s: 15, exp: "😟 Sorry! A bit of a strange question." }
+            ]
+        },
+        { 
+            q: "You are at the Pharmacy. You need medicine.", icon: "💊",
+            choices: [
+                { t: "I have a cough. What should I take?", s: 0, exp: "👏 Correct! Very clear and logical." },
+                { t: "Give me the healing beans.", s: 45, exp: "😟 Sorry! They are called pills or medicine." },
+                { t: "I need fix my body.", s: 20, exp: "😟 Sorry! Use 'I need to fix my body'." },
+                { t: "My throat is broken.", s: 30, exp: "😟 Sorry! Say 'My throat hurts'." }
+            ]
+        },
+        { 
+            q: "You are at the Airport. The officer says: 'Have a safe flight!'", icon: "✈️",
+            choices: [
+                { t: "Thank you! See you later.", s: 0, exp: "👏 Correct! Perfect response." },
+                { t: "I prefer my spaceship.", s: 50, exp: "😟 Sorry! Shhh! Keep the spaceship a secret!" },
+                { t: "The sky is mine.", s: 35, exp: "😟 Sorry! That sounds very scary to a human." },
+                { t: "I will fly well.", s: 20, exp: "😟 Sorry! 'Safe flight' is the correct phrase." }
+            ]
+        }
+    ];
+
+    function speak(text) {
+        synth.cancel();
+        const m = new SpeechSynthesisUtterance(text);
+        m.lang = 'en-US';
+        synth.speak(m);
+    }
+
+    function startGame() {
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('play-screen').classList.remove('hidden');
+        showNextQuestion();
+    }
+
+    function showNextQuestion() {
+        if (currentIdx >= questions.length || suspicion >= 100) {
+            endGame();
+            return;
+        }
+
+        document.getElementById('next-btn').classList.add('hidden');
+        document.getElementById('explanation-box').style.display = 'none';
+        
+        const data = questions[currentIdx];
+        document.getElementById('q-text').innerText = data.q;
+        document.getElementById('location-icon').innerText = data.icon;
+        document.getElementById('main-alien-face').innerText = "👽";
+        speak(data.q);
+
+        const grid = document.getElementById('choices-grid');
+        grid.innerHTML = '';
+
+        let shuffled = [...data.choices].sort(() => Math.random() - 0.5);
+
+        shuffled.forEach(choice => {
+            const b = document.createElement('button');
+            b.className = 'choice-btn';
+            b.innerText = choice.t;
+            b.onclick = () => handleChoice(choice);
+            grid.appendChild(b);
+        });
+    }
+
+    function handleChoice(choice) {
+        speak(choice.t);
+        const alienFace = document.getElementById('main-alien-face');
+        const expBox = document.getElementById('explanation-box');
+        
+        if (choice.s === 0) {
+            alienFace.innerText = "👏";
+        } else {
+            alienFace.innerText = "😟";
+        }
+        
+        suspicion += choice.s;
+        if (suspicion > 100) suspicion = 100;
+        updateMeter();
+
+        expBox.innerText = choice.exp;
+        expBox.style.display = 'block';
+        expBox.style.background = choice.s === 0 ? "#d4edda" : "#fff3cd";
+        expBox.style.color = choice.s === 0 ? "#155724" : "#856404";
+
+        document.querySelectorAll('.choice-btn').forEach(btn => btn.disabled = true);
+        document.getElementById('next-btn').classList.remove('hidden');
+    }
+
+    function updateMeter() {
+        const bar = document.getElementById('meter-bar');
+        bar.style.width = suspicion + "%";
+        document.getElementById('meter-label').innerText = "SUSPICION: " + suspicion + "%";
+    }
+
+    function showNextQuestionWrapper() {
+        currentIdx++;
+        showNextQuestion();
+    }
+
+    function endGame() {
+        document.getElementById('play-screen').classList.add('hidden');
+        document.getElementById('end-screen').classList.remove('hidden');
+        
+        const title = document.getElementById('end-title');
+        const body = document.getElementById('end-body');
+
+        if (suspicion >= 100) {
+            title.innerText = "MISSION FAILED! 🛸";
+            body.innerText = "The humans know! Zog had to fly away. Try again to learn how to answer like a human!";
+            speak("Mission failed. I must return to my planet.");
+        } else {
+            title.innerText = "MISSION SUCCESS! 🏆";
+            body.innerText = `Amazing! You finished the day with only ${suspicion}% suspicion. Zog knows how to talk like a human now!`;
+            speak("Success! I am part of the human world now!");
+            
+            let end = Date.now() + (5 * 1000);
+            (function frame() {
+                confetti({ particleCount: 5, angle: 60, spread: 55, origin: { x: 0 } });
+                confetti({ particleCount: 5, angle: 120, spread: 55, origin: { x: 1 } });
+                if (Date.now() < end) requestAnimationFrame(frame);
+            }());
+        }
+    }
+</script>
+
+</body>
+</html>
